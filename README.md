@@ -179,6 +179,62 @@ ghcr.io/matzerb26/pixora-frontend:<git-tag>
 - The packages are **private**. Pulling requires a token with `read:packages`.
 - Note: The "Latest" badge on the GitHub package page only marks the newest upload. It is **not** a Docker tag.
 
+### GitHub environment, secrets and variables
+
+All deployment credentials live in the protected GitHub environment **`production`** (Settings → Environments), not in the repository and not in the workflow files.
+
+**Protection rules of `production`:**
+
+- **Required reviewer:** every deployment waits for manual approval before it starts.
+- **Deployment tags only:** only Git tags matching `v*` or `test-*` may deploy. A deployment from a branch is blocked.
+- **Admin bypass disabled:** the rules also apply to repository admins.
+
+**Environment secrets:**
+
+| Name | Purpose |
+|---|---|
+| `SSH_HOST` | Public address of the cloud VM |
+| `SSH_PRIVATE_KEY` | Private ed25519 key of the dedicated `deploy` user (used only by GitHub Actions) |
+| `SSH_KNOWN_HOSTS` | Host key of the VM, so the SSH connection is verified (`StrictHostKeyChecking=yes`, protects against man-in-the-middle) |
+| `GHCR_READ_TOKEN` | Classic personal access token with **only** `read:packages`. The VM uses it to pull the private images |
+
+**Environment variables:**
+
+| Name | Value | Purpose |
+|---|---|---|
+| `SSH_USER` | `deploy` | Dedicated deployment user on the VM (member of the `docker` group, no `sudo`) |
+
+**Not stored in GitHub:**
+
+- `GITHUB_TOKEN` is created automatically per run. The build workflow uses it to push images (`packages: write` only in the publish job).
+- Application secrets (`SECRET_KEY`, `DB_PASSWORD`, …) are **never** stored in GitHub. They are generated on the VM (see [Remote environment file](#remote-environment-file)).
+
+### Manual deployment (step by step)
+
+Deployment is never automatic. A developer starts it for one Git tag, and a reviewer must approve it.
+
+1. **Create and push a Git tag** (e.g. a release candidate):
+
+   ```bash
+   git tag v1.0.0-rc
+   git push origin v1.0.0-rc
+   ```
+
+2. **Wait for "Build and Publish"** to finish green in the Actions tab. The tests run first, then both images are pushed to GHCR with the tag `v1.0.0-rc`.
+3. Go to **Actions → Deploy → Run workflow**.
+4. Under **"Use workflow from"** switch to **Tags** and select the tag (e.g. `v1.0.0-rc`). Click **Run workflow**.
+5. Open the run and click **Review deployments → production → Approve and deploy**.
+6. The workflow then:
+   1. checks that a Git tag (not a branch) was selected and that the tag name is valid
+   2. sets up SSH with the deploy key and the known host key
+   3. copies `compose.yaml` and `deploy/deploy.sh` to `/opt/pixora` on the VM
+   4. runs `deploy.sh` on the VM: create `.env` if missing → log in to GHCR (read-only) → pull the images for the tag → `docker compose up -d --wait` → health check
+   5. runs a smoke test from outside against the public frontend port
+   6. removes the SSH key from the runner (always, even if a step failed)
+7. The run is green → the selected version is live. If any step fails, the run stops at that step with a clear error.
+
+> **Note:** `workflow_dispatch` only shows the "Run workflow" button when the workflow file exists on the repository's default branch. See [Design decisions](#design-decisions).
+
 ### Evidence
 
 | What | Link |
