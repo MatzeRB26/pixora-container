@@ -296,10 +296,17 @@ The currently deployed tag is written to `/opt/pixora/DEPLOYED_TAG` on the VM.
 
 ### Evidence
 
-| What | Link |
-|---|---|
-| Manual deployment of `v1.0.0-rc` (with approval) | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/46000731955) |
-| Rollback to `test-3` | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/46016751719) |
+| What | Checklist item | Link |
+|---|---|---|
+| Tests on a pull request (re-run after a new commit) | PR runs tests, new commit starts checks again | [Testing run](https://github.com/MatzeRB26/pixora-container/actions/runs/46661822079) |
+| Image build on a pull request (no push) | Build on PR updates | [Build and Publish run](https://github.com/MatzeRB26/pixora-container/actions/runs/46661822482) |
+| Tag `v1.0.0-rc` → tests → publish to GHCR | Tests before publishing, image tag = Git tag | [Build and Publish run](https://github.com/MatzeRB26/pixora-container/actions/runs/46000519296) |
+| GHCR packages (private, no `latest` tag) | Versioned images, no `latest` | [pixora-backend](https://github.com/MatzeRB26/pixora-container/pkgs/container/pixora-backend), [pixora-frontend](https://github.com/MatzeRB26/pixora-container/pkgs/container/pixora-frontend) |
+| First deployment: `.env` created, then startup failed (`test-2`) | Env file created when missing, clear failure | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/45992552132) |
+| Deployment from a branch is blocked | Deploy only for Git tags | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/45999735437) |
+| Manual deployment of `v1.0.0-rc` with approval, existing `.env` kept | Successful manual deployment, env file unchanged, health check | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/46000731955) |
+| Rollback to `test-3` | Roll back to an earlier tag | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/46016751719) |
+| Merge into `main` builds the images | Merge build | *added after approval and merge* |
 
 ## API Overview
 
