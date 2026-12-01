@@ -272,6 +272,28 @@ The currently deployed tag is written to `/opt/pixora/DEPLOYED_TAG` on the VM.
 
 > **Limitation:** Database migrations are not rolled back automatically. If a newer version changed the database schema, an older image may not work with it. In this project no tag changes the schema.
 
+### Design decisions
+
+- **Default branch `main` is hardcoded** in the workflow triggers (`branches: [main]`). This is the documented assumption for this repository.
+- **Testing the deploy workflow before the merge:** `workflow_dispatch` only works when the workflow exists on the default branch. Because this branch may only be merged after approval, the default branch was **temporarily** switched to `pixora-deployment` for testing and switched back to `main` afterwards.
+- **Merge build after approval:** the build on `main` runs when the PR is merged after the review. Until then, publishing was tested with the tags `test-1`, `test-2`, `test-3` (a new tag per run).
+- **Compose file is not changed (retag approach):** the approved `compose.yaml` uses the local image names `pixora-backend:1.0.0` / `pixora-frontend:1.0.0`. The deploy script pulls `ghcr.io/...:<git-tag>` and tags it with these local names, then runs `docker compose up --no-build`. This keeps the approved Compose file untouched.
+- **Tests run twice on PRs:** `testing.yaml` runs on its own (clear separate check) and again inside `build.yaml` via `workflow_call` (so no image is built without passing tests). Simplicity over saving a few CI minutes.
+- **No frontend unit tests:** the template has no `*.spec.ts` files. The frontend checks are lint, type check and a production build as a smoke test.
+- **Backend lint with ruff:** pinned version, rules `E4`, `E7`, `E9`, `F` (real errors and unused/undefined names). Django migrations are excluded. The default rule set reported many false positives for Django models.
+- **No third-party Docker actions:** login, build and push use the plain `docker` CLI. All remaining actions (`checkout`, `setup-python`, `setup-node`, `pnpm/action-setup`) are **pinned to commit SHAs**.
+- **Safe tag and variable handling:** GitHub expressions are passed into scripts as environment variables (not inline in `run:`), to prevent script injection. The tag name is validated with a regex before use.
+- **Least privilege:** `contents: read` for all workflows, `packages: write` only in the publish job. Private GHCR packages, the VM only gets a read-only token (`read:packages`). A classic PAT is used because fine-grained tokens do not fully support GHCR. The login is removed after every deployment (`docker logout` via `trap`).
+- **Dedicated `deploy` user:** own SSH key, no `sudo`. Caveat: membership in the `docker` group is effectively root access on the VM.
+- **Firewall:** `ufw` denies all incoming traffic except SSH and the required web ports (Pixora: `4200`). Docker can bypass `ufw` for published ports, so the backend port is additionally bound to `127.0.0.1`.
+- **One deployment at a time:** a `concurrency` group prevents two deployments from running in parallel.
+
+### Troubleshooting (CI/CD)
+
+- **First push to GHCR fails with `denied`:** happens when the package is created for the first time. "Re-run failed jobs" fixes it.
+- **`exec /app/entrypoint.sh: permission denied` on the VM:** the script was committed from Windows without the executable bit. Fixed with `git update-index --chmod=+x backend/entrypoint.sh`.
+- **"This branch had an error being deployed" in the PR:** this comes from an intentional negative test (deploying from a branch). The protection rules blocked it as expected.
+
 ### Evidence
 
 | What | Link |
