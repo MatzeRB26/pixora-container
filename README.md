@@ -235,6 +235,43 @@ Deployment is never automatic. A developer starts it for one Git tag, and a revi
 
 > **Note:** `workflow_dispatch` only shows the "Run workflow" button when the workflow file exists on the repository's default branch. See [Design decisions](#design-decisions).
 
+### Remote environment file
+
+The application secrets are created **on the VM** by `deploy/deploy.sh` and never leave it.
+
+- **File:** `/opt/pixora/.env` (next to `compose.yaml`).
+- **Missing → created once:** `SECRET_KEY` and `DB_PASSWORD` are generated with `openssl rand`. `DEBUG=False`, `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS` are set to the VM's public address. The file is created with `umask 077` (permissions `600`, readable only by the `deploy` user).
+- **Exists → kept unchanged:** the script never overwrites an existing `.env`. The log shows `Existing .env found - keeping it unchanged`.
+- **Changing a value:** edit `/opt/pixora/.env` on the VM by hand, then deploy again.
+- The contents of `.env` are never printed in the workflow logs.
+- `PIX_BACKEND_PORT=8001` on the VM, because port 8000 is already used by another project there.
+- A safe example with placeholders is in [`example.env`](example.env). A real `.env` is never committed (`.gitignore`).
+
+### Health check
+
+A deployment only counts as successful when three checks pass:
+
+1. **Compose health checks:** `docker compose up -d --wait --wait-timeout 180` waits until all containers report `healthy`. If not, the step fails.
+2. **On the VM:** `curl -fsS http://127.0.0.1:8001/api/health/` checks the backend directly. The backend port is bound to `127.0.0.1` and is not reachable from outside.
+3. **From outside (GitHub runner):** a smoke test calls `http://<VM>:4200/api/health/` (backend through the frontend's nginx proxy) and `http://<VM>:4200/` (frontend). It retries 5 times to give the app time to start.
+
+If any check fails, the workflow run fails and shows red.
+
+### Rollback
+
+A rollback is a normal deployment of an **older Git tag**. No extra script is needed.
+
+1. Go to **Actions → Deploy → Run workflow**.
+2. Under **"Use workflow from" → Tags**, select the previous working tag (e.g. `test-3`).
+3. **Run workflow → Review deployments → Approve and deploy.**
+4. The VM pulls the older images and recreates the containers. The `.env` and the data in the Docker volumes (database, uploaded images) stay unchanged.
+
+The currently deployed tag is written to `/opt/pixora/DEPLOYED_TAG` on the VM.
+
+> **Note:** Only roll back to a tag whose images worked. `test-2` has a broken backend image (`entrypoint.sh` was not executable) and must not be used.
+
+> **Limitation:** Database migrations are not rolled back automatically. If a newer version changed the database schema, an older image may not work with it. In this project no tag changes the schema.
+
 ### Evidence
 
 | What | Link |
