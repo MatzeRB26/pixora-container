@@ -309,7 +309,7 @@ The currently deployed tag is written to `/opt/pixora/DEPLOYED_TAG` on the VM.
 | Deployment from a branch is blocked | Deploy only for Git tags | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/45999735437) |
 | Manual deployment of `v1.0.0-rc` with approval, existing `.env` kept | Successful manual deployment, env file unchanged, health check | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/46000731955) |
 | Rollback to `test-3` | Roll back to an earlier tag | [Deploy run](https://github.com/MatzeRB26/pixora-container/actions/runs/46016751719) |
-| Merge into `main` builds the images | Merge build | *added after approval and merge* |
+| Merge into `main` builds the images | Merge build | [Build and Publish run](https://github.com/MatzeRB26/pixora-container/actions/runs/46890014597) |
 
 ## API Overview
 
