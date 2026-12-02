@@ -233,7 +233,8 @@ Deployment is never automatic. A developer starts it for one Git tag, and a revi
    6. removes the SSH key from the runner (always, even if a step failed)
 7. The run is green → the selected version is live. If any step fails, the run stops at that step with a clear error.
 
-> **Note:** `workflow_dispatch` only shows the "Run workflow" button when the workflow file exists on the repository's default branch. See [Design decisions](#design-decisions).
+> [!NOTE]
+> `workflow_dispatch` only shows the "Run workflow" button when the workflow file exists on the repository's default branch. See [Design decisions](#design-decisions).
 
 ### Remote environment file
 
@@ -268,8 +269,10 @@ A rollback is a normal deployment of an **older Git tag**. No extra script is ne
 
 The currently deployed tag is written to `/opt/pixora/DEPLOYED_TAG` on the VM.
 
-> **Note:** Only roll back to a tag whose images worked. `test-2` has a broken backend image (`entrypoint.sh` was not executable) and must not be used.
+> [!WARNING]
+> Only roll back to a tag whose images worked. `test-2` has a broken backend image (`entrypoint.sh` was not executable) and must not be used.
 
+> [!CAUTION]
 > **Limitation:** Database migrations are not rolled back automatically. If a newer version changed the database schema, an older image may not work with it. In this project no tag changes the schema.
 
 ### Design decisions
